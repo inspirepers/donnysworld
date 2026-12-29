@@ -1,32 +1,24 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import {
   MapPin,
   Store,
-  Award,
   Heart,
   Users,
   Truck,
   ShoppingCart,
   Plus,
   Minus,
-  Trash2,
   CheckCircle2,
   ShieldCheck,
-  Clock,
-  Sparkles,
   Edit3,
-  Eye,
   X,
-  Scissors,
-  Utensils,
-  Stethoscope,
-  Check,
-  Star,
-  CreditCard,
   Settings,
   Search,
   LogOut,
   Building2,
+  Navigation,
+  LocateFixed,
+  ExternalLink,
 } from 'lucide-react';
 
 const COLORS = {
@@ -110,7 +102,7 @@ const INITIAL_NODES = [
     isPioneer: true,
     badge: 'Oro',
     x: 24,
-    y: 34,
+    y: 44,
     color: COLORS.coral,
     quickService: { id: 's1', name: 'Baño Hipoalergénico + Corte', price: 22000, merchant: 'Estética Canina Burbujas' },
   },
@@ -123,8 +115,8 @@ const INITIAL_NODES = [
     status: 'Comercio Pionero Activo',
     isPioneer: true,
     badge: 'Oro',
-    x: 68,
-    y: 30,
+    x: 56,
+    y: 34,
     color: COLORS.amber,
     quickService: { id: 's4', name: 'Pack Snack Cita Romántica', price: 11900, merchant: 'NutriPet & Snacks del Sur' },
   },
@@ -137,7 +129,7 @@ const INITIAL_NODES = [
     status: 'Cupo Piloto Disponible',
     isPioneer: false,
     badge: 'Plata',
-    x: 52,
+    x: 76,
     y: 66,
     color: COLORS.teal,
     quickService: { id: 's5', name: 'Control Preventivo + Vacunas', price: 25000, merchant: 'Clínica Veterinaria Valle Verde' },
@@ -154,6 +146,124 @@ const INITIAL_PENDING = [
     mainService: 'Paseo Grupal Controlado (60 min)',
   },
 ];
+
+function DonnysLogo({ compact = false }) {
+  return (
+    <div className="flex items-center gap-2.5 select-none shrink-0">
+      <div className="relative w-11 h-11 flex-shrink-0">
+        <svg viewBox="0 0 100 100" className="w-full h-full drop-shadow-sm" aria-label="Logo Donny's World">
+          <ellipse cx="48" cy="52" rx="38" ry="42" fill="#1B2A30" stroke="#FFB547" strokeWidth="4" />
+          <path d="M18 52 A30 34 0 0 1 78 52" fill="none" stroke="#00BCB4" strokeWidth="6" strokeLinecap="round" />
+          <path d="M26 42 A24 22 0 0 1 70 42" fill="none" stroke="#FF4747" strokeWidth="5" strokeLinecap="round" />
+          <path d="M28 74 Q48 84 68 74" fill="none" stroke="#C4E86B" strokeWidth="5" strokeLinecap="round" />
+          <path
+            d="M36 72 C36 58 40 49 48 47 C50 43 52 38 56 38 C59 38 61 41 61 45 C61 49 58 51 56 52 C59 57 59 64 59 72 Z"
+            fill="#FFFFFF"
+          />
+          <circle cx="55.5" cy="43.5" r="1.5" fill="#1B2A30" />
+          <path
+            d="M27 72 C27 63 30 57 34 56 L33 50 L37 53 L40 50 L40 58 C38 62 36 67 36 72 Z"
+            fill="#F4F8F8"
+            opacity="0.92"
+          />
+          <path
+            d="M80 4 L83.5 18 L97 21.5 L83.5 25 L80 39 L76.5 25 L63 21.5 L76.5 18 Z"
+            fill="#2563EB"
+            stroke="#FFFFFF"
+            strokeWidth="2"
+          />
+        </svg>
+      </div>
+      {!compact && (
+        <div className="leading-tight text-left">
+          <div className="font-extrabold text-lg tracking-tight text-[#1B2A30] flex items-center gap-1 whitespace-nowrap">
+            Donny&apos;s <span className="text-[#16A34A]">World</span>
+          </div>
+          <div className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-[#55666E] whitespace-nowrap">
+            LO MERECE
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function useDriverGps() {
+  const [gps, setGps] = useState({
+    active: false,
+    lat: null,
+    lng: null,
+    accuracy: null,
+    speedKmh: null,
+    error: null,
+    updatedAt: null,
+  });
+  const watchIdRef = useRef(null);
+
+  const stopGps = useCallback(() => {
+    if (watchIdRef.current !== null && typeof navigator !== 'undefined' && navigator.geolocation) {
+      navigator.geolocation.clearWatch(watchIdRef.current);
+      watchIdRef.current = null;
+    }
+    setGps((prev) => ({ ...prev, active: false }));
+  }, []);
+
+  const startGps = useCallback(() => {
+    if (typeof navigator === 'undefined' || !('geolocation' in navigator)) {
+      setGps((prev) => ({ ...prev, active: false, error: 'Este navegador no soporta GPS.' }));
+      return;
+    }
+    if (watchIdRef.current !== null) {
+      navigator.geolocation.clearWatch(watchIdRef.current);
+    }
+    setGps((prev) => ({ ...prev, active: true, error: null }));
+
+    watchIdRef.current = navigator.geolocation.watchPosition(
+      (pos) => {
+        const { latitude, longitude, accuracy, speed } = pos.coords;
+        setGps({
+          active: true,
+          lat: latitude,
+          lng: longitude,
+          accuracy: Math.round(accuracy),
+          speedKmh: speed != null ? Math.round(speed * 3.6) : null,
+          error: null,
+          updatedAt: new Date().toLocaleTimeString('es-CL', {
+            hour: '2-digit',
+            minute: '2-digit',
+            second: '2-digit',
+          }),
+        });
+      },
+      (err) => {
+        const msg =
+          err.code === 1
+            ? 'Permiso de ubicación denegado. Actívalo en el teléfono.'
+            : err.code === 2
+            ? 'Señal GPS no disponible en este momento.'
+            : 'Tiempo de espera agotado al leer GPS.';
+        setGps((prev) => ({ ...prev, active: false, error: msg }));
+      },
+      { enableHighAccuracy: true, maximumAge: 3000, timeout: 12000 }
+    );
+  }, []);
+
+  useEffect(() => () => stopGps(), [stopGps]);
+
+  return { gps, startGps, stopGps };
+}
+
+function projectGpsToGrid(lat, lng, anchor) {
+  if (lat == null || lng == null) return { x: 50, y: 50 };
+  const baseLat = anchor?.lat ?? lat;
+  const baseLng = anchor?.lng ?? lng;
+  const dx = ((lng - baseLng) / 0.015) * 35;
+  const dy = ((baseLat - lat) / 0.015) * 35;
+  return {
+    x: Math.max(8, Math.min(92, 50 + dx)),
+    y: Math.max(12, Math.min(88, 50 + dy)),
+  };
+}
 
 export default function App() {
   const [merchants, setMerchants] = useState(INITIAL_MERCHANTS);
@@ -190,6 +300,8 @@ export default function App() {
   const [loginError, setLoginError] = useState('');
 
   const [toast, setToast] = useState('');
+  const [anchorCoords, setAnchorCoords] = useState(null);
+  const { gps, startGps, stopGps } = useDriverGps();
 
   const showToast = (msg) => {
     setToast(msg);
@@ -249,11 +361,22 @@ export default function App() {
     }
   }, [filteredNodes, selectedNodeId]);
 
+  useEffect(() => {
+    if (gps.active && gps.lat != null && gps.lng != null && !anchorCoords) {
+      setAnchorCoords({ lat: gps.lat, lng: gps.lng });
+    }
+  }, [gps.active, gps.lat, gps.lng, anchorCoords]);
+
   const selectedNode =
     filteredNodes.find((n) => n.id === selectedNodeId) || filteredNodes[0] || null;
   const selectedMerchant =
     merchants.find((m) => m.id === (selectedNode?.merchantId || selectedMerchantId)) ||
     merchants[0];
+
+  const driverGridPos = useMemo(
+    () => projectGpsToGrid(gps.lat, gps.lng, anchorCoords),
+    [gps.lat, gps.lng, anchorCoords]
+  );
 
   const searchResults = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -408,6 +531,12 @@ export default function App() {
 
   const showTopSearch = userRole === 'guest' || userRole === 'cliente';
 
+  const mapsHref = selectedMerchant
+    ? gps.lat != null
+      ? `https://www.google.com/maps/dir/?api=1&origin=${gps.lat},${gps.lng}&destination=${encodeURIComponent(selectedMerchant.name)}`
+      : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(selectedMerchant.name)}`
+    : '#';
+
   return (
     <div className="min-h-screen bg-[#F4F8F8] text-[#1B2A30] flex flex-col">
       {toast && (
@@ -422,20 +551,14 @@ export default function App() {
           <button
             type="button"
             onClick={() => setPioneerModalOpen(true)}
-            className="flex items-center gap-2.5 text-left group"
+            className="flex items-center text-left group shrink-0"
             title="Abrir Portal Pioneros B2B"
           >
-            <div className="w-10 h-10 rounded-2xl bg-[#00BCB4]/15 border border-[#00BCB4]/30 flex items-center justify-center group-hover:scale-105 transition">
-              <Sparkles className="w-5 h-5 text-[#00BCB4]" />
-            </div>
-            <div>
-              <div className="font-extrabold text-base leading-tight">Donny&apos;s World</div>
-              <div className="text-[10px] font-bold tracking-wider uppercase text-[#FF4747]">Lo Merece</div>
-            </div>
+            <DonnysLogo />
           </button>
 
           {showTopSearch && (
-            <div className="relative flex-1 min-w-[210px] max-w-md">
+            <div className="relative flex-1 min-w-[200px] max-w-md">
               <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 value={searchQuery}
@@ -491,7 +614,7 @@ export default function App() {
                               addToCart({ id: s.id, name: s.name, price: s.price, merchant: s.merchantName });
                               setSearchQuery('');
                             }}
-                            className="px-2.5 py-1 rounded-lg bg-[#FF4747] text-white font-bold"
+                            className="px-2.5 py-1 rounded-lg bg-[#FF4747] text-white font-bold shrink-0"
                           >
                             + Carrito
                           </button>
@@ -504,20 +627,20 @@ export default function App() {
             </div>
           )}
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0">
             {userRole === 'guest' ? (
               <>
                 <button
                   type="button"
                   onClick={() => openLoginFor('cliente')}
-                  className="px-3 py-1.5 rounded-xl text-xs font-bold border border-slate-200 hover:bg-slate-50"
+                  className="px-3 py-1.5 rounded-xl text-xs font-bold border border-slate-200 hover:bg-slate-50 whitespace-nowrap"
                 >
                   Cliente
                 </button>
                 <button
                   type="button"
                   onClick={() => openLoginFor('comercio')}
-                  className="px-3 py-1.5 rounded-xl text-xs font-bold bg-[#FFB547]/20 text-[#1B2A30] hover:bg-[#FFB547]/30"
+                  className="px-3 py-1.5 rounded-xl text-xs font-bold bg-[#FFB547]/20 text-[#1B2A30] hover:bg-[#FFB547]/30 whitespace-nowrap"
                 >
                   Comercio
                 </button>
@@ -525,7 +648,7 @@ export default function App() {
                   type="button"
                   onClick={() => openLoginFor('admin')}
                   aria-label="Acceso"
-                  className="p-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50"
+                  className="p-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 shrink-0"
                 >
                   <Settings className="w-4 h-4" />
                 </button>
@@ -534,7 +657,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={handleLogout}
-                className="px-3 py-1.5 rounded-xl text-xs font-bold border border-slate-200 flex items-center gap-1.5 hover:bg-slate-50"
+                className="px-3 py-1.5 rounded-xl text-xs font-bold border border-slate-200 flex items-center gap-1.5 hover:bg-slate-50 whitespace-nowrap"
               >
                 <LogOut className="w-3.5 h-3.5" />
                 Salir ({userRole})
@@ -544,7 +667,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => setCartOpen(true)}
-              className="px-3.5 py-2 rounded-xl bg-[#FF4747] text-white text-xs font-bold flex items-center gap-2 shadow-sm hover:opacity-95"
+              className="px-3.5 py-2 rounded-xl bg-[#FF4747] text-white text-xs font-bold flex items-center gap-2 shadow-sm hover:opacity-95 whitespace-nowrap shrink-0"
             >
               <ShoppingCart className="w-4 h-4" />
               Carrito Único
@@ -585,7 +708,7 @@ export default function App() {
               <div>
                 <h1 className="text-2xl font-extrabold">PetShop-Map</h1>
                 <p className="text-sm text-slate-500">
-                  Explora los comercios pioneros conectados, arma tu paquete y recibe en tu domicilio.
+                  Cuadrícula de ruta con enlace GPS del teléfono del transportista (sin app nativa).
                 </p>
               </div>
               <div className="flex flex-wrap gap-1.5">
@@ -612,18 +735,96 @@ export default function App() {
               </div>
             </div>
 
+            <div className="flex flex-wrap items-center justify-between gap-2 bg-white border border-slate-200 rounded-2xl px-4 py-2.5 text-xs">
+              <div className="flex flex-wrap items-center gap-2">
+                {!gps.active ? (
+                  <button
+                    type="button"
+                    onClick={startGps}
+                    className="px-3 py-1.5 rounded-xl bg-[#00BCB4] text-white font-bold flex items-center gap-1.5"
+                  >
+                    <Navigation className="w-3.5 h-3.5" />
+                    Enlazar GPS Móvil
+                  </button>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (gps.lat != null && gps.lng != null) {
+                          setAnchorCoords({ lat: gps.lat, lng: gps.lng });
+                          showToast('Cuadrícula centrada en la cabina');
+                        }
+                      }}
+                      className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 font-bold flex items-center gap-1.5"
+                    >
+                      <LocateFixed className="w-3.5 h-3.5" />
+                      Centrar aquí
+                    </button>
+                    <button
+                      type="button"
+                      onClick={stopGps}
+                      className="px-3 py-1.5 rounded-xl bg-[#FF4747] text-white font-bold"
+                    >
+                      Detener GPS
+                    </button>
+                  </>
+                )}
+
+                {selectedMerchant && (
+                  <a
+                    href={mapsHref}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="px-3 py-1.5 rounded-xl bg-[#1B2A30] text-white font-bold flex items-center gap-1.5"
+                  >
+                    Abrir ruta en Maps
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                )}
+              </div>
+
+              <div className="text-slate-600 font-medium">
+                {gps.error ? (
+                  <span className="text-[#FF4747] font-bold">{gps.error}</span>
+                ) : gps.active && gps.lat != null ? (
+                  <span>
+                    GPS activo ({gps.lat.toFixed(4)}, {gps.lng.toFixed(4)}) · ±{gps.accuracy ?? '?'}m
+                    {gps.speedKmh != null ? ` · ${gps.speedKmh} km/h` : ''} · {gps.updatedAt}
+                  </span>
+                ) : (
+                  <span>Esquema local listo · Requiere HTTPS y permiso de ubicación en el teléfono</span>
+                )}
+              </div>
+            </div>
+
             <div className="grid lg:grid-cols-3 gap-5">
-              <div className="lg:col-span-2 relative h-[420px] rounded-3xl overflow-hidden border border-slate-200 bg-[#E8F4F3] shadow-sm">
+              <div className="lg:col-span-2 relative h-[420px] rounded-3xl overflow-hidden border border-slate-200 bg-[#EDF6E8] shadow-sm">
                 <svg
                   viewBox="0 0 800 420"
                   className="w-full h-full object-cover"
-                  aria-label="Mapa de comercios"
+                  aria-label="Cuadrícula verde PetShop-Map"
                 >
-                  <rect width="800" height="420" fill="#EAF5F4" />
-                  <path d="M0 110 H800 M0 230 H800 M0 340 H800" stroke="#CFE5E2" strokeWidth="10" />
-                  <path d="M180 0 V420 M430 0 V420 M640 0 V420" stroke="#CFE5E2" strokeWidth="10" />
-                  <circle cx="200" cy="145" r="46" fill="#C4E86B" fillOpacity="0.45" />
-                  <circle cx="560" cy="275" r="58" fill="#00BCB4" fillOpacity="0.16" />
+                  <rect width="800" height="420" fill="#EDF6E8" />
+                  <g stroke="#D3E7C9" strokeWidth="1.5">
+                    {Array.from({ length: 17 }).map((_, i) => (
+                      <line key={`v-${i}`} x1={i * 50} y1="0" x2={i * 50} y2="420" />
+                    ))}
+                    {Array.from({ length: 9 }).map((_, i) => (
+                      <line key={`h-${i}`} x1="0" y1={i * 50} x2="800" y2={i * 50} />
+                    ))}
+                  </g>
+                  <ellipse cx="195" cy="215" rx="115" ry="62" fill="#E6DDD3" fillOpacity="0.65" />
+                  <ellipse cx="445" cy="180" rx="110" ry="54" fill="#FFE6B8" fillOpacity="0.55" />
+                  <ellipse cx="595" cy="285" rx="130" ry="64" fill="#CBEAE5" fillOpacity="0.65" />
+                  <path
+                    d="M 192 185 Q 320 120 448 143 T 608 277 M 192 185 L 448 143"
+                    fill="none"
+                    stroke="#00BCB4"
+                    strokeWidth="4"
+                    strokeDasharray="10 10"
+                    opacity="0.78"
+                  />
                 </svg>
 
                 {filteredNodes.length === 0 ? (
@@ -667,6 +868,18 @@ export default function App() {
                     );
                   })
                 )}
+
+                {gps.active && gps.lat != null && (
+                  <div
+                    style={{ left: `${driverGridPos.x}%`, top: `${driverGridPos.y}%` }}
+                    className="-translate-x-1/2 -translate-y-1/2 absolute z-30 flex flex-col items-center pointer-events-none"
+                  >
+                    <span className="w-5 h-5 rounded-full bg-[#2563EB] border-4 border-white shadow-lg animate-pulse" />
+                    <span className="mt-1 px-2 py-0.5 rounded-full bg-[#1B2A30] text-white text-[10px] font-bold whitespace-nowrap">
+                      Cabina GPS (±{gps.accuracy ?? '?'}m)
+                    </span>
+                  </div>
+                )}
               </div>
 
               <div className="bg-white rounded-3xl border border-slate-200 p-5 flex flex-col justify-between shadow-sm">
@@ -704,7 +917,7 @@ export default function App() {
                                 merchant: selectedMerchant.name,
                               })
                             }
-                            className="px-3 py-1.5 rounded-xl bg-[#FF4747] text-white text-xs font-bold"
+                            className="px-3 py-1.5 rounded-xl bg-[#FF4747] text-white text-xs font-bold shrink-0"
                           >
                             + Carrito Único
                           </button>
